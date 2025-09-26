@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Tracker Mata Kuliah — Final (Rules Ketat)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(135deg,#f8fafc,#eef2ff);margin:0;padding:20px;}
+  .glass{background:rgba(255,255,255,0.80);backdrop-filter:blur(8px);border-radius:12px;}
+  .grid-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:1200px;margin:18px auto;}
+  .grid-table{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;width:100%;}
+  .checkbox-anim{appearance:none;width:22px;height:22px;border-radius:6px;border:2px solid #cbd5e1;display:inline-block;position:relative;cursor:pointer;vertical-align:middle;transition:all .18s;}
+  .checkbox-anim:checked{background:#2563eb;border-color:#2563eb;}
+  .checkbox-anim:checked::after{content:"✓";color:white;font-weight:700;position:absolute;left:50%;top:50%;transform:translate(-50%,-58%);font-size:14px;}
+  .shake{animation:shake .32s}
+  @keyframes shake{0%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}100%{transform:translateX(0)}}
+  .fade-in{animation:fadeIn .45s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @media (max-width:640px){body{padding:12px}.grid-home{gap:12px}}
+</style>
+</head>
+<body>
+  <main class="max-w-6xl mx-auto">
+    <header class="glass p-4 flex flex-col items-center gap-3">
+      <h1 class="text-2xl font-bold">📚 Tracker Mata Kuliah</h1>
+      <div id="greeting" class="font-semibold"></div>
+      <div class="flex flex-col sm:flex-row items-center gap-2">
+        <div id="timer" class="font-mono px-3 py-1 glass rounded-md"></div>
+        <div id="deadline" class="font-mono px-3 py-1 text-sm rounded-md"></div>
+        <div id="weekInfo" class="px-3 py-1 text-sm rounded-md"></div>
+      </div>
+    </header>
+
+    <section id="homeSection" class="mt-6">
+      <div id="homeContainer" class="grid-home"></div>
+    </section>
+
+    <section id="tableSection" class="hidden mt-6 glass p-4">
+      <div class="flex items-center justify-between mb-4">
+        <button id="backButton" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">⬅ Kembali</button>
+        <div id="mkTitle" class="text-lg font-semibold"></div>
+        <div id="progressWrap" class="w-1/3 hidden sm:block">
+          <div id="progressText" class="text-sm font-medium mb-1"></div>
+          <div class="w-full bg-gray-200 rounded-full h-3"><div id="progressBar" class="h-3 rounded-full bg-gradient-to-r from-blue-500 to-green-400" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div id="tableContainer" class="grid-table"></div>
+    </section>
+
+    <div id="notif" class="fixed right-4 top-4 glass px-4 py-2 shadow hidden"></div>
+  </main>
+
+<script>
+/* ================= DATA ================ */
+const mataKuliah = [
+  { name: "Birokrasi pemerintahan Indonesia", pertemuan: 14, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M12 3v8"/><rect x="7" y="11" width="10" height="3" rx="0.8"/></svg>` },
+  { name: "Ekologi pemerintahan", pertemuan: 14, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-4-4-4-8a4 4 0 1 1 8 0c0 4-4 8-4 8z"/><path d="M8 8c1.5-1 3-2 4-2s2.5 1 4 2"/></svg>` },
+  { name: "Legislatif Indonesia", pertemuan: 21, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M7 21V9a5 5 0 0 1 10 0v12"/></svg>` },
+  { name: "Manajemen SDM", pertemuan: 21, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"></circle><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>` },
+  { name: "Metodologi penelitian kualitatif", pertemuan: 14, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="10" rx="2"/><path d="M7 11v6"/><path d="M17 11v6"/></svg>` },
+  { name: "Metodologi penelitian kuantitatif", pertemuan: 14, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 13v6"/><path d="M12 9v10"/></svg>` },
+  { name: "Sistem pemerintahan desa", pertemuan: 21, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 21h14v-8H5z"/></svg>` },
+  { name: "Sistem perpajakan Indonesia", pertemuan: 21, icon:`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7h8"/><path d="M12 11a3 3 0 1 0 0 6"/></svg>` }
+];
+
+const kolom = ["Pretest", "Forum Diskusi", "Posttest", "Kuisioner"];
+
+/* =============== STATE & HELPERS =============== */
+let currentMK = null;
+let currentWeek = 3; // bisa diubah bila perlu
+
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => Array.from(el.querySelectorAll(s));
+function storageKey(name){ return `MK_${name}`; }
+function loadSaved(name){ return JSON.parse(localStorage.getItem(storageKey(name)) || '[]'); }
+function saveAll(name, arr){ localStorage.setItem(storageKey(name), JSON.stringify(arr)); }
+function showNotif(msg){
+  const n = $('#notif'); n.textContent = msg; n.style.display = 'block'; n.classList.remove('hidden');
+  setTimeout(()=> n.style.display='none', 2200);
+}
+
+/* =============== Greeting, Clock, Deadline =============== */
+function updateGreeting(){
+  const h = new Date().getHours(); const g = $('#greeting');
+  if(h>=5 && h<12) g.textContent='Selamat Pagi';
+  else if(h>=12 && h<15) g.textContent='Selamat Siang';
+  else if(h>=15 && h<18) g.textContent='Selamat Sore';
+  else g.textContent='Selamat Malam';
+}
+function startClock(){ const el = $('#timer'); function tick(){ el.textContent = '⏱️ ' + new Date().toLocaleTimeString(); } tick(); setInterval(tick,1000); }
+function startDeadline(){
+  const el = $('#deadline');
+  function upd(){
+    const now = new Date();
+    let target = new Date(now);
+    // find the coming Saturday (could be today)
+    const day = now.getDay(); // 0 SUN ... 6 SAT
+    const daysUntilSat = (6 - day + 7) % 7;
+    target.setDate(now.getDate() + daysUntilSat);
+    target.setHours(21,0,0,0);
+    if(target - now <= 0) target.setDate(target.getDate() + 7); // if passed, next week's saturday
+    const diff = target - now;
+    const d = Math.floor(diff/(1000*60*60*24));
+    const h = Math.floor((diff/(1000*60*60))%24);
+    const m = Math.floor((diff/(1000*60))%60);
+    el.textContent = `⏳ Sisa waktu: ${d}h ${h}j ${m}m (target Sabtu 21:00)`;
+  }
+  upd(); setInterval(upd,60000);
+}
+
+/* =============== Home Cards =============== */
+function generateHomeCards(){
+  const container = $('#homeContainer');
+  container.innerHTML = '';
+  mataKuliah.forEach(mk=>{
+    const saved = loadSaved(mk.name);
+    const done = saved.filter(s=>s.checked).length;
+    const total = mk.pertemuan * kolom.length;
+    const percent = total ? Math.round(done/total*100) : 0;
+    let weekStatus='';
+    for(let i=1;i<=mk.pertemuan;i++){
+      if(i>currentWeek) weekStatus += '🔒';
+      else {
+        const perDone = kolom.every(k => saved.find(s=>s.pertemuan===i && s.kolom===k && s.checked));
+        weekStatus += perDone? '✅':'⚠️';
+      }
+    }
+    const card = document.createElement('div');
+    card.className = 'glass p-4 cursor-pointer fade-in';
+    card.style.display = 'flex';
+    card.style.flexDirection = 'column';
+    card.style.alignItems = 'center';
+    card.innerHTML = `
+      <div class="mb-2">${mk.icon}</div>
+      <div class="font-semibold text-center">${mk.name}</div>
+      <div class="text-xs text-gray-500 mt-1">(${mk.pertemuan} pertemuan)</div>
+      <div class="w-full bg-gray-200 rounded-full h-3 mt-3 overflow-hidden">
+        <div style="width:${percent}%" class="h-3 bg-gradient-to-r from-blue-500 to-green-400"></div>
+      </div>
+      <div class="text-sm text-center mt-2" style="letter-spacing:.6px">${weekStatus}</div>
+    `;
+    card.onclick = ()=> openTable(mk.name);
+    container.appendChild(card);
+  });
+}
+
+/* =============== Rules: check validation & downstream uncheck =============== */
+/* Return true if allowed to check (must follow internal order and full previous pertemuan completion) */
+function canCheckCheckbox(mkName, pertemuan, kolomName){
+  const saved = loadSaved(mkName);
+  const kIdx = kolom.indexOf(kolomName);
+  // 1) within same pertemuan: previous kol must be checked
+  if(kIdx > 0){
+    const prev = kolom[kIdx-1];
+    if(!saved.find(s => s.pertemuan===pertemuan && s.kolom===prev && s.checked)) return false;
+  }
+  // 2) previous pertemuan must be fully completed (all kol)
+  if(pertemuan > 1){
+    const prevAll = kolom.every(k => saved.find(s => s.pertemuan===pertemuan-1 && s.kolom===k && s.checked));
+    if(!prevAll) return false;
+  }
+  return true;
+}
+
+/* When a checkbox is unchecked at (p, k), uncheck:
+   - All later columns in same pertemuan p (k+1..end)
+   - All columns for all pertemuan > p (p+1..end)
+   and then save */
+function uncheckDownstreamFull(mkName, pertemuan, kolomName){
+  let saved = loadSaved(mkName);
+  const kIdx = kolom.indexOf(kolomName);
+  // same pertemuan, later kol
+  for(let kk = kIdx + 1; kk < kolom.length; kk++){
+    const nameK = kolom[kk];
+    const idx = saved.findIndex(s => s.pertemuan===pertemuan && s.kolom===nameK);
+    if(idx >= 0) saved[idx].checked = false;
+  }
+  // later pertemuan, all kol
+  const mk = mataKuliah.find(x=>x.name===mkName);
+  for(let p = pertemuan + 1; p <= mk.pertemuan; p++){
+    for(const K of kolom){
+      const idx2 = saved.findIndex(s => s.pertemuan===p && s.kolom===K);
+      if(idx2 >= 0) saved[idx2].checked = false;
+    }
+  }
+  // persist
+  saveAll(mkName, saved);
+}
+
+/* ================= Table generation & handlers ================= */
+function generateTableFor(mkName){
+  currentMK = mkName;
+  const mk = mataKuliah.find(x=>x.name===mkName);
+  const container = $('#tableContainer');
+  container.innerHTML = '';
+  const saved = loadSaved(mkName);
+
+  for(let p=1; p<=mk.pertemuan; p++){
+    const div = document.createElement('div');
+    const allChecked = kolom.every(k => saved.find(s=>s.pertemuan===p && s.kolom===k && s.checked));
+    const locked = p > currentWeek;
+    const statusClass = locked ? 'bg-gray-200' : (allChecked ? 'bg-green-100' : 'bg-yellow-100');
+    div.className = `glass p-3 ${statusClass} flex flex-col`;
+    div.setAttribute('data-pertemuan', String(p));
+
+    const header = document.createElement('div');
+    header.className = 'font-semibold mb-2';
+    header.textContent = `Pertemuan ${p} ${ locked ? '🔒' : (allChecked ? '✅' : '⚠️') }`;
+    div.appendChild(header);
+
+    // create each checkbox row
+    for(const k of kolom){
+      const label = document.createElement('label');
+      label.className = 'flex items-center gap-3 mb-2 cursor-pointer select-none';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.className = 'checkbox-anim';
+      input.dataset.pertemuan = String(p);
+      input.dataset.kolom = k;
+      input.disabled = locked;
+      const found = saved.find(s=>s.pertemuan===p && s.kolom===k);
+      if(found && found.checked) input.checked = true;
+      input.addEventListener('change', function(e){
+        // if checked -> validate canCheck
+        if(this.checked){
+          if(!canCheckCheckbox(mkName, p, k)){
+            // reject
+            this.checked = false;
+            this.classList.add('shake'); setTimeout(()=> this.classList.remove('shake'),320);
+            showNotif('Ikuti urutan pengerjaan (kolom & pertemuan sebelumnya harus selesai).');
+            return;
+          }
+          // save checked
+          let savedNow = loadSaved(mkName);
+          const idx = savedNow.findIndex(s => s.pertemuan===p && s.kolom===k);
+          if(idx>=0) savedNow[idx].checked = true;
+          else savedNow.push({ pertemuan: p, kolom: k, checked: true });
+          saveAll(mkName, savedNow);
+        } else {
+          // unchecking -> cascade reset downstream (full)
+          let savedNow = loadSaved(mkName);
+          const idx = savedNow.findIndex(s => s.pertemuan===p && s.kolom===k);
+          if(idx>=0) savedNow[idx].checked = false;
+          saveAll(mkName, savedNow);
+          // cascade
+          uncheckDownstreamFull(mkName, p, k);
+        }
+        // update visuals after change
+        refreshTableUI();
+        generateHomeCards();
+        updateProgressFor(mkName);
+      });
+      const span = document.createElement('span');
+      span.textContent = k;
+      span.className = 'text-sm';
+      label.appendChild(input);
+      label.appendChild(span);
+      div.appendChild(label);
+    }
+
+    container.appendChild(div);
+  }
+
+  // show progress
+  $('#mkTitle').textContent = mkName;
+  $('#progressWrap').classList.remove('hidden');
+  refreshTableUI();
+  updateProgressFor(mkName);
+}
+
+/* Refresh table visuals based on storage (useful after cascade unchecks) */
+function refreshTableUI(){
+  if(!currentMK) return;
+  const saved = loadSaved(currentMK);
+  const mk = mataKuliah.find(x=>x.name===currentMK);
+  $$('[data-pertemuan]').forEach(div=>{
+    const p = parseInt(div.getAttribute('data-pertemuan'));
+    const allChecked = kolom.every(k => saved.find(s=>s.pertemuan===p && s.kolom===k && s.checked));
+    const locked = p > currentWeek;
+    div.classList.remove('bg-gray-200','bg-green-100','bg-yellow-100');
+    if(locked) div.classList.add('bg-gray-200');
+    else if(allChecked) div.classList.add('bg-green-100');
+    else div.classList.add('bg-yellow-100');
+    // update header text
+    const header = div.querySelector('.font-semibold');
+    if(header) header.textContent = `Pertemuan ${p} ${ locked ? '🔒' : (allChecked ? '✅' : '⚠️') }`;
+    // ensure inputs match storage
+    $$('input[type="checkbox"]', div).forEach(cb=>{
+      const k = cb.dataset.kolom;
+      const s = saved.find(x=>x.pertemuan===p && x.kolom===k);
+      cb.checked = !!(s && s.checked);
+    });
+  });
+}
+
+/* Update top progress (inside table section) */
+function updateProgressFor(mkName){
+  if(!mkName) return;
+  const mk = mataKuliah.find(x=>x.name===mkName);
+  const saved = loadSaved(mkName);
+  const total = mk.pertemuan * kolom.length;
+  const done = saved.filter(s=>s.checked).length;
+  const percent = total ? Math.round(done/total*100) : 0;
+  $('#progressBar').style.width = percent + '%';
+  $('#progressText').textContent = `Progress: ${done}/${total} (${percent}%)`;
+}
+
+/* =============== Open/Close UI =============== */
+function openTable(mkName){
+  currentMK = mkName;
+  document.getElementById('homeSection').style.display = 'none';
+  document.getElementById('tableSection').style.display = 'block';
+  generateTableFor(mkName);
+}
+$('#backButton').addEventListener('click', ()=>{
+  document.getElementById('tableSection').style.display = 'none';
+  document.getElementById('homeSection').style.display = 'block';
+  currentMK = null;
+  $('#progressWrap').classList.add('hidden');
+});
+
+/* =============== Init =============== */
+function init(){
+  updateGreeting();
+  startClock();
+  startDeadline();
+  $('#weekInfo').textContent = `Minggu ke-${currentWeek}`;
+  generateHomeCards();
+  window.addEventListener('storage', ()=> generateHomeCards()); // sync across tabs
+}
+init();
+
+/* expose for debug */
+window._tracker = { mataKuliah, canCheckCheckbox, uncheckDownstreamFull, loadSaved };
+</script>
+</body>
+</html>
